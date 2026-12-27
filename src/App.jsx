@@ -36,8 +36,8 @@ const stateCodes = {
   SK: "Sikkim",
   TN: "Tamil Nadu",
   TR: "Tripura",
-  TS: "Telangana",
-  UK: "Uttarakhand",
+  TG: "Telangana",
+  UT: "Uttarakhand",
   UP: "Uttar Pradesh",
   WB: "West Bengal"
 };
