@@ -1,8 +1,8 @@
-```jsx
+
 import { useState } from "react";
 import "./App.css";
 
-const states = {
+const stateCodes = {
   AN: "Andaman and Nicobar Islands",
   AP: "Andhra Pradesh",
   AR: "Arunachal Pradesh",
@@ -10,15 +10,18 @@ const states = {
   BR: "Bihar",
   CH: "Chandigarh",
   CG: "Chhattisgarh",
+  DD: "Daman and Diu",
   DL: "Delhi",
+  DN: "Dadra and Nagar Haveli",
   GA: "Goa",
   GJ: "Gujarat",
-  HR: "Haryana",
   HP: "Himachal Pradesh",
+  HR: "Haryana",
   JH: "Jharkhand",
   JK: "Jammu and Kashmir",
   KA: "Karnataka",
   KL: "Kerala",
+  LA: "Ladakh",
   LD: "Lakshadweep",
   MH: "Maharashtra",
   ML: "Meghalaya",
@@ -36,100 +39,70 @@ const states = {
   TS: "Telangana",
   UK: "Uttarakhand",
   UP: "Uttar Pradesh",
-  WB: "West Bengal",
+  WB: "West Bengal"
 };
 
 function checkIdentifier(value) {
   const id = value.trim().toUpperCase();
 
-  if (!id) return null;
+  // CIN format
+  if (/^[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/.test(id)) {
+    const stateCode = id.substring(6, 8);
+    const companyCode = id.substring(12, 15);
 
-  // LLPIN validation
-  if (id.includes("-") || /^[A-Z]{3}/.test(id)) {
-    if (!/^[A-Z]{3}-\d{4}$/.test(id)) {
+    if (!stateCodes[stateCode]) {
       return {
         id,
+        type: "CIN",
         valid: false,
-        type: "LLP",
-        error:
-          "Invalid LLPIN format. Expected 3 letters, a hyphen and 4 digits (e.g. AAA-1234).",
+        error: "Unrecognized state code: " + stateCode
       };
+    }
+
+    let category = "Company (type code: " + companyCode + ")";
+
+    if (companyCode === "PLC") {
+      category = "Public Limited Company";
+    } else if (companyCode === "PTC") {
+      category = "Private Limited Company";
+    } else if (companyCode === "OPC") {
+      category = "One Person Company";
+    } else if (companyCode === "NPL") {
+      category = "Section 8 Company";
     }
 
     return {
       id,
+      type: "CIN",
       valid: true,
-      type: "LLP",
+      state: stateCodes[stateCode],
+      category,
+      listing: id.startsWith("L")
+        ? "Listed indicator"
+        : "Unlisted indicator",
+      error: ""
+    };
+  }
+
+  // LLPIN format
+  if (/^[A-Z]{3}-\d{4}$/.test(id)) {
+    return {
+      id,
+      type: "LLPIN",
+      valid: true,
+      state: "Not encoded",
       category: "Limited Liability Partnership",
-      state: "Requires MCA record lookup",
       listing: "Not applicable",
-      note:
-        "Format is valid. LLP existence and state require official record verification.",
+      error: ""
     };
-  }
-
-  // CIN validation
-  if (id.length !== 21) {
-    return {
-      id,
-      valid: false,
-      type: "Company",
-      error:
-        "CIN must contain exactly 21 characters. Your entry has " +
-        id.length +
-        ".",
-    };
-  }
-
-  if (!/^[LU]/.test(id)) {
-    return {
-      id,
-      valid: false,
-      type: "Company",
-      error:
-        "The first character must be L (listed) or U (unlisted).",
-    };
-  }
-
-  if (!/^[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/.test(id)) {
-    return {
-      id,
-      valid: false,
-      type: "Company",
-      error:
-        "Incorrect CIN structure. Check the industry code, state code, year, company type and registration number.",
-    };
-  }
-
-  const stateCode = id.substring(6, 8);
-  const companyCode = id.substring(12, 15);
-
-  if (!states[stateCode]) {
-    return {
-      id,
-      valid: false,
-      type: "Company",
-      error: "Unrecognized state code: " + stateCode + ".",
-    };
-  }
-
-  let category = "Company (type code: " + companyCode + ")";
-
-  if (companyCode === "PLC") {
-    category = "Public Limited Company";
-  } else if (companyCode === "PTC") {
-    category = "Private Limited Company";
   }
 
   return {
     id,
-    valid: true,
-    type: "Company",
-    category,
-    listing: id[0] === "L" ? "Listed" : "Unlisted",
-    state: states[stateCode],
-    note:
-      "Format is valid. Actual company registration and current listing status require official record verification.",
+    type: "Unknown",
+    valid: false,
+    error:
+      "Invalid format. Enter a 21-character CIN or LLPIN like AAA-1234."
   };
 }
 
@@ -138,16 +111,15 @@ function App() {
   const [results, setResults] = useState([]);
   const [checked, setChecked] = useState(false);
 
-  // Duplicate detection and validation
   function handleCheck() {
     const entries = input
-      .split(/\r?\n/)
+      .split(/[\n,;]+/)
       .map((item) => item.trim().toUpperCase())
-      .filter(Boolean);
+      .filter((item) => item !== "");
 
     if (entries.length === 0) {
       setResults([]);
-      setChecked(true);
+      setChecked(false);
       return;
     }
 
@@ -157,12 +129,13 @@ function App() {
       counts[entry] = (counts[entry] || 0) + 1;
     });
 
-    const checkedResults = entries.map((entry) => {
+    const checkedResults = entries.map((entry, index) => {
       const result = checkIdentifier(entry);
 
       return {
         ...result,
         duplicate: counts[entry] > 1,
+        rowId: entry + "-" + index
       };
     });
 
@@ -176,235 +149,154 @@ function App() {
     setChecked(false);
   }
 
-  const validCount = results.filter(
-    (item) => item.valid
-  ).length;
-
-  const invalidCount = results.filter(
-    (item) => !item.valid
-  ).length;
-
+  const total = results.length;
+  const validCount = results.filter((item) => item.valid).length;
+  const invalidCount = total - validCount;
   const duplicateCount = results.filter(
     (item) => item.duplicate
   ).length;
 
   return (
     <div className="app">
-      <header className="navbar">
-        <div className="brand">
-          <span className="brand-icon">F</span>
-          <span>FileSure</span>
+      <header className="header">
+        <div className="logo">FS</div>
+        <div>
+          <h1>FileSure CIN Checker</h1>
+          <p>Company Identification Number Validation Tool</p>
         </div>
-
-        <span className="nav-label">CIN Checker</span>
-        <span className="nav-tag">Company verification</span>
       </header>
 
       <main className="container">
         <section className="hero">
-          <div className="eyebrow">
-            INDIA COMPANY IDENTIFICATION
-          </div>
-
-          <h1>
-            Know your company.
-            <br />
-            Verify with confidence.
-          </h1>
-
+          <h2>Verify CIN & LLPIN Details</h2>
           <p>
-            Check Corporate Identity Numbers (CIN) and LLP
-            Identification Numbers (LLPIN) in one simple place.
+            Enter one or multiple company identifiers to check
+            their format, identify duplicates, and view
+            code-based information.
           </p>
         </section>
 
-        <section className="checker-card">
-          <div className="card-heading">
-            <div>
-              <h2>Check your identifiers</h2>
-              <p>Enter one CIN or LLPIN per line.</p>
-            </div>
-
-            <span className="secure-icon">✓ Secure check</span>
-          </div>
-
-          <label htmlFor="identifiers">
-            CIN / LLPIN numbers
+        <section className="input-card">
+          <label htmlFor="identifierInput">
+            Enter CIN / LLPIN Numbers
           </label>
 
           <textarea
-            id="identifiers"
+            id="identifierInput"
             value={input}
-            onChange={(event) => {
-              setInput(event.target.value);
-              setChecked(false);
-            }}
-            placeholder={"L17110MH1973PLC019786\nAAA-1234"}
-            rows={6}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder={
+              "Enter identifiers, one per line:\nL17110MH1973PLC019786\nAAA-1234"
+            }
+            rows={7}
           />
 
           <div className="input-help">
-            <span>One identifier per line</span>
-
-            <span>
-              {input
-                .split(/\r?\n/)
-                .filter((line) => line.trim()).length}{" "}
-              entries
-            </span>
+            Enter multiple identifiers separated by new lines,
+            commas, or semicolons.
           </div>
 
           <div className="actions">
-            <button
-              className="check-button"
-              onClick={handleCheck}
-            >
-              Check identifiers <span>→</span>
+            <button className="check-button" onClick={handleCheck}>
+              Check Identifiers
             </button>
 
-            <button
-              className="clear-button"
-              onClick={handleClear}
-            >
+            <button className="clear-button" onClick={handleClear}>
               Clear
             </button>
           </div>
-
-          <p className="privacy-note">
-            Your entries are processed in this browser.
-            This version checks identifier format, not live MCA
-            registration records.
-          </p>
         </section>
 
         {checked && (
-          <section className="results-section">
-            <div className="results-heading">
-              <div>
-                <h2>Verification results</h2>
-                <p>Review the format of each identifier.</p>
+          <>
+            <section className="summary">
+              <div className="summary-card">
+                <span>Total Entries</span>
+                <strong>{total}</strong>
               </div>
-            </div>
 
-            {results.length === 0 ? (
-              <div className="empty-state">
-                Please enter at least one CIN or LLPIN.
+              <div className="summary-card valid-summary">
+                <span>Valid Format</span>
+                <strong>{validCount}</strong>
               </div>
-            ) : (
-              <>
-                <div className="summary">
-                  <div className="summary-box">
-                    <strong>{results.length}</strong>
-                    <span>Total</span>
-                  </div>
 
-                  <div className="summary-box valid-summary">
-                    <strong>{validCount}</strong>
-                    <span>Valid format</span>
-                  </div>
+              <div className="summary-card invalid-summary">
+                <span>Invalid Format</span>
+                <strong>{invalidCount}</strong>
+              </div>
 
-                  <div className="summary-box invalid-summary">
-                    <strong>{invalidCount}</strong>
-                    <span>Invalid format</span>
-                  </div>
+              <div className="summary-card duplicate-summary">
+                <span>Duplicate Entries</span>
+                <strong>{duplicateCount}</strong>
+              </div>
+            </section>
 
-                  <div className="summary-box">
-                    <strong>{duplicateCount}</strong>
-                    <span>Duplicate entries</span>
-                  </div>
-                </div>
+            <section className="results-card">
+              <h2>Validation Results</h2>
 
-                <div className="result-list">
-                  {results.map((result, index) => (
-                    <article
-                      className="result-card"
-                      key={result.id + "-" + index}
+              {results.map((result) => (
+                <div className="result-row" key={result.rowId}>
+                  <div className="result-top">
+                    <h3>{result.id}</h3>
+
+                    <span
+                      className={
+                        result.valid
+                          ? "status valid"
+                          : "status invalid"
+                      }
                     >
-                      <div className="result-top">
-                        <div>
-                          <span className="result-number">
-                            IDENTIFIER {index + 1}
-                          </span>
+                      {result.valid ? "Valid Format" : "Invalid Format"}
+                    </span>
+                  </div>
 
-                          <h3>{result.id}</h3>
-                        </div>
+                  {result.duplicate && (
+                    <div className="duplicate-warning">
+                      ⚠ Duplicate detected — This identifier appears
+                      more than once.
+                    </div>
+                  )}
 
-                        <span
-                          className={
-                            result.valid
-                              ? "status valid"
-                              : "status invalid"
-                          }
-                        >
-                          {result.valid
-                            ? "✓ Valid format"
-                            : "✕ Invalid"}
-                        </span>
-                      </div>
-
-                      {result.duplicate && (
-                        <p
-                          style={{
-                            color: "#b45309",
-                            background: "#fff7ed",
-                            padding: "10px",
-                            borderRadius: "8px",
-                            fontWeight: "bold",
-                            marginTop: "12px",
-                          }}
-                        >
-                          ⚠ Duplicate detected — This identifier
-                          appears more than once.
-                        </p>
-                      )}
-
-                      {result.valid ? (
-                        <>
-                          <div className="details-grid">
-                            <div>
-                              <span>Entity type</span>
-                              <strong>{result.category}</strong>
-                            </div>
-
-                            <div>
-                              <span>State</span>
-                              <strong>{result.state}</strong>
-                            </div>
-
-                            <div>
-                              <span>Listing indicator</span>
-                              <strong>{result.listing}</strong>
-                            </div>
-                          </div>
-
-                          <p className="result-note">
-                            {result.note}
-                          </p>
-                        </>
-                      ) : (
-                        <p className="error-message">
-                          {result.error}
-                        </p>
-                      )}
-                    </article>
-                  ))}
+                  {result.valid ? (
+                    <div className="details">
+                      <p>
+                        <strong>Identifier Type:</strong> {result.type}
+                      </p>
+                      <p>
+                        <strong>Company Category:</strong>{" "}
+                        {result.category}
+                      </p>
+                      <p>
+                        <strong>State:</strong> {result.state}
+                      </p>
+                      <p>
+                        <strong>Listing Indicator:</strong>{" "}
+                        {result.listing}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="error-message">{result.error}</p>
+                  )}
                 </div>
-              </>
-            )}
-          </section>
+              ))}
+            </section>
+          </>
         )}
+
+        <section className="notice">
+          <strong>Important:</strong> This tool checks identifier
+          format and derives limited information from CIN/LLPIN
+          characters. It does not connect to the MCA database or
+          confirm actual company registration, active status, or
+          listing status.
+        </section>
       </main>
 
       <footer>
-        <strong>FileSure</strong> · CIN Checker
-
-        <p>
-          Identifier format checking for Indian companies and LLPs.
-        </p>
+        <p>FileSure CIN Checker | Format Validation Tool</p>
       </footer>
     </div>
   );
 }
 
 export default App;
-```
