@@ -74,7 +74,7 @@ function checkIdentifier(value) {
       id,
       valid: false,
       type: "Company",
-      error: `CIN must contain exactly 21 characters. Your entry has ${id.length}.`,
+      error: "CIN must contain exactly 21 characters. Your entry has " + id.length + ".",
     };
   }
 
