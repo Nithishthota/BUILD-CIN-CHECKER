@@ -1,3 +1,4 @@
+```jsx
 import { useState } from "react";
 import "./App.css";
 
@@ -41,9 +42,7 @@ const states = {
 function checkIdentifier(value) {
   const id = value.trim().toUpperCase();
 
-  if (!id) {
-    return null;
-  }
+  if (!id) return null;
 
   // LLPIN validation
   if (id.includes("-") || /^[A-Z]{3}/.test(id)) {
@@ -52,7 +51,8 @@ function checkIdentifier(value) {
         id,
         valid: false,
         type: "LLP",
-        error: "Invalid LLPIN format. Expected 3 letters, a hyphen and 4 digits (e.g. AAA-1234).",
+        error:
+          "Invalid LLPIN format. Expected 3 letters, a hyphen and 4 digits (e.g. AAA-1234).",
       };
     }
 
@@ -63,7 +63,8 @@ function checkIdentifier(value) {
       category: "Limited Liability Partnership",
       state: "Requires MCA record lookup",
       listing: "Not applicable",
-      note: "Format is valid. LLP existence and state require official record verification.",
+      note:
+        "Format is valid. LLP existence and state require official record verification.",
     };
   }
 
@@ -91,7 +92,8 @@ function checkIdentifier(value) {
       id,
       valid: false,
       type: "Company",
-      error: "Incorrect CIN structure. Check the industry code, state code, year, company type and registration number.",
+      error:
+        "Incorrect CIN structure. Check the industry code, state code, year, company type and registration number.",
     };
   }
 
@@ -122,7 +124,8 @@ function checkIdentifier(value) {
     category,
     listing: id[0] === "L" ? "Listed" : "Unlisted",
     state: states[stateCode],
-    note: "Format is valid. Actual company registration and current listing status require official record verification.",
+    note:
+      "Format is valid. Actual company registration and current listing status require official record verification.",
   };
 }
 
@@ -143,7 +146,22 @@ function App() {
       return;
     }
 
-    setResults(entries.map(checkIdentifier));
+    const seen = new Set();
+
+    const checkedResults = entries.map((entry) => {
+      const normalized = entry.toUpperCase();
+      const result = checkIdentifier(entry);
+
+      const duplicate = seen.has(normalized);
+      seen.add(normalized);
+
+      return {
+        ...result,
+        duplicate,
+      };
+    });
+
+    setResults(checkedResults);
     setChecked(true);
   }
 
@@ -155,6 +173,7 @@ function App() {
 
   const validCount = results.filter((item) => item.valid).length;
   const invalidCount = results.length - validCount;
+  const duplicateCount = results.filter((item) => item.duplicate).length;
 
   return (
     <div className="app">
@@ -169,8 +188,14 @@ function App() {
 
       <main className="container">
         <section className="hero">
-          <div className="eyebrow">INDIA COMPANY IDENTIFICATION</div>
-          <h1>Know your company.<br />Verify with confidence.</h1>
+          <div className="eyebrow">
+            INDIA COMPANY IDENTIFICATION
+          </div>
+          <h1>
+            Know your company.
+            <br />
+            Verify with confidence.
+          </h1>
           <p>
             Check Corporate Identity Numbers (CIN) and LLP Identification
             Numbers (LLPIN) in one simple place.
@@ -186,7 +211,9 @@ function App() {
             <span className="secure-icon">✓ Secure check</span>
           </div>
 
-          <label htmlFor="identifiers">CIN / LLPIN numbers</label>
+          <label htmlFor="identifiers">
+            CIN / LLPIN numbers
+          </label>
 
           <textarea
             id="identifiers"
@@ -201,7 +228,12 @@ function App() {
 
           <div className="input-help">
             <span>One identifier per line</span>
-            <span>{input.split(/\r?\n/).filter((line) => line.trim()).length} entries</span>
+            <span>
+              {input
+                .split(/\r?\n/)
+                .filter((line) => line.trim()).length}{" "}
+              entries
+            </span>
           </div>
 
           <div className="actions">
@@ -239,19 +271,29 @@ function App() {
                     <strong>{results.length}</strong>
                     <span>Total</span>
                   </div>
+
                   <div className="summary-box valid-summary">
                     <strong>{validCount}</strong>
                     <span>Valid format</span>
                   </div>
+
                   <div className="summary-box invalid-summary">
                     <strong>{invalidCount}</strong>
                     <span>Invalid format</span>
+                  </div>
+
+                  <div className="summary-box">
+                    <strong>{duplicateCount}</strong>
+                    <span>Duplicates</span>
                   </div>
                 </div>
 
                 <div className="result-list">
                   {results.map((result, index) => (
-                    <article className="result-card" key={`${result.id}-${index}`}>
+                    <article
+                      className="result-card"
+                      key={`${result.id}-${index}`}
+                    >
                       <div className="result-top">
                         <div>
                           <span className="result-number">
@@ -259,10 +301,35 @@ function App() {
                           </span>
                           <h3>{result.id}</h3>
                         </div>
-                        <span className={result.valid ? "status valid" : "status invalid"}>
-                          {result.valid ? "✓ Valid format" : "✕ Invalid"}
+
+                        <span
+                          className={
+                            result.valid
+                              ? "status valid"
+                              : "status invalid"
+                          }
+                        >
+                          {result.valid
+                            ? "✓ Valid format"
+                            : "✕ Invalid"}
                         </span>
                       </div>
+
+                      {result.duplicate && (
+                        <p
+                          style={{
+                            color: "#b45309",
+                            background: "#fff7ed",
+                            padding: "10px",
+                            borderRadius: "8px",
+                            fontWeight: "bold",
+                            marginTop: "12px",
+                          }}
+                        >
+                          ⚠ Duplicate detected — This identifier appears
+                          more than once.
+                        </p>
+                      )}
 
                       {result.valid ? (
                         <>
@@ -271,19 +338,26 @@ function App() {
                               <span>Entity type</span>
                               <strong>{result.category}</strong>
                             </div>
+
                             <div>
                               <span>State</span>
                               <strong>{result.state}</strong>
                             </div>
+
                             <div>
                               <span>Listing indicator</span>
                               <strong>{result.listing}</strong>
                             </div>
                           </div>
-                          <p className="result-note">{result.note}</p>
+
+                          <p className="result-note">
+                            {result.note}
+                          </p>
                         </>
                       ) : (
-                        <p className="error-message">{result.error}</p>
+                        <p className="error-message">
+                          {result.error}
+                        </p>
                       )}
                     </article>
                   ))}
@@ -296,10 +370,13 @@ function App() {
 
       <footer>
         <strong>FileSure</strong> · CIN Checker
-        <p>Identifier format checking for Indian companies and LLPs.</p>
+        <p>
+          Identifier format checking for Indian companies and LLPs.
+        </p>
       </footer>
     </div>
   );
 }
 
 export default App;
+```
