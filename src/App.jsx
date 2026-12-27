@@ -105,11 +105,11 @@ function checkIdentifier(value) {
       id,
       valid: false,
       type: "Company",
-      error: `Unrecognized state code: ${stateCode}.`,
+      error: "Unrecognized state code: " + stateCode + ".",
     };
   }
 
-  let category = `Company (type code: ${companyCode})`;
+  let category = "Company (type code: " + companyCode + ")";
 
   if (companyCode === "PLC") {
     category = "Public Limited Company";
