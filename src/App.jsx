@@ -74,7 +74,10 @@ function checkIdentifier(value) {
       id,
       valid: false,
       type: "Company",
-      error: "CIN must contain exactly 21 characters. Your entry has " + id.length + ".",
+      error:
+        "CIN must contain exactly 21 characters. Your entry has " +
+        id.length +
+        ".",
     };
   }
 
@@ -83,7 +86,8 @@ function checkIdentifier(value) {
       id,
       valid: false,
       type: "Company",
-      error: "The first character must be L (listed) or U (unlisted).",
+      error:
+        "The first character must be L (listed) or U (unlisted).",
     };
   }
 
@@ -134,10 +138,11 @@ function App() {
   const [results, setResults] = useState([]);
   const [checked, setChecked] = useState(false);
 
+  // Duplicate detection and validation
   function handleCheck() {
     const entries = input
       .split(/\r?\n/)
-      .map((item) => item.trim())
+      .map((item) => item.trim().toUpperCase())
       .filter(Boolean);
 
     if (entries.length === 0) {
@@ -146,18 +151,18 @@ function App() {
       return;
     }
 
-    const seen = new Set();
+    const counts = {};
+
+    entries.forEach((entry) => {
+      counts[entry] = (counts[entry] || 0) + 1;
+    });
 
     const checkedResults = entries.map((entry) => {
-      const normalized = entry.toUpperCase();
       const result = checkIdentifier(entry);
-
-      const duplicate = seen.has(normalized);
-      seen.add(normalized);
 
       return {
         ...result,
-        duplicate,
+        duplicate: counts[entry] > 1,
       };
     });
 
@@ -171,9 +176,17 @@ function App() {
     setChecked(false);
   }
 
-  const validCount = results.filter((item) => item.valid).length;
-  const invalidCount = results.length - validCount;
-  const duplicateCount = results.filter((item) => item.duplicate).length;
+  const validCount = results.filter(
+    (item) => item.valid
+  ).length;
+
+  const invalidCount = results.filter(
+    (item) => !item.valid
+  ).length;
+
+  const duplicateCount = results.filter(
+    (item) => item.duplicate
+  ).length;
 
   return (
     <div className="app">
@@ -182,6 +195,7 @@ function App() {
           <span className="brand-icon">F</span>
           <span>FileSure</span>
         </div>
+
         <span className="nav-label">CIN Checker</span>
         <span className="nav-tag">Company verification</span>
       </header>
@@ -191,14 +205,16 @@ function App() {
           <div className="eyebrow">
             INDIA COMPANY IDENTIFICATION
           </div>
+
           <h1>
             Know your company.
             <br />
             Verify with confidence.
           </h1>
+
           <p>
-            Check Corporate Identity Numbers (CIN) and LLP Identification
-            Numbers (LLPIN) in one simple place.
+            Check Corporate Identity Numbers (CIN) and LLP
+            Identification Numbers (LLPIN) in one simple place.
           </p>
         </section>
 
@@ -208,6 +224,7 @@ function App() {
               <h2>Check your identifiers</h2>
               <p>Enter one CIN or LLPIN per line.</p>
             </div>
+
             <span className="secure-icon">✓ Secure check</span>
           </div>
 
@@ -228,6 +245,7 @@ function App() {
 
           <div className="input-help">
             <span>One identifier per line</span>
+
             <span>
               {input
                 .split(/\r?\n/)
@@ -237,17 +255,25 @@ function App() {
           </div>
 
           <div className="actions">
-            <button className="check-button" onClick={handleCheck}>
+            <button
+              className="check-button"
+              onClick={handleCheck}
+            >
               Check identifiers <span>→</span>
             </button>
-            <button className="clear-button" onClick={handleClear}>
+
+            <button
+              className="clear-button"
+              onClick={handleClear}
+            >
               Clear
             </button>
           </div>
 
           <p className="privacy-note">
-            Your entries are processed in this browser. This first version
-            checks identifier format, not live MCA registration records.
+            Your entries are processed in this browser.
+            This version checks identifier format, not live MCA
+            registration records.
           </p>
         </section>
 
@@ -284,7 +310,7 @@ function App() {
 
                   <div className="summary-box">
                     <strong>{duplicateCount}</strong>
-                    <span>Duplicates</span>
+                    <span>Duplicate entries</span>
                   </div>
                 </div>
 
@@ -292,13 +318,14 @@ function App() {
                   {results.map((result, index) => (
                     <article
                       className="result-card"
-                      key={`${result.id}-${index}`}
+                      key={result.id + "-" + index}
                     >
                       <div className="result-top">
                         <div>
                           <span className="result-number">
                             IDENTIFIER {index + 1}
                           </span>
+
                           <h3>{result.id}</h3>
                         </div>
 
@@ -326,8 +353,8 @@ function App() {
                             marginTop: "12px",
                           }}
                         >
-                          ⚠ Duplicate detected — This identifier appears
-                          more than once.
+                          ⚠ Duplicate detected — This identifier
+                          appears more than once.
                         </p>
                       )}
 
@@ -370,6 +397,7 @@ function App() {
 
       <footer>
         <strong>FileSure</strong> · CIN Checker
+
         <p>
           Identifier format checking for Indian companies and LLPs.
         </p>
